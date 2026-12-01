@@ -1,8 +1,0 @@
-fps 3.7
-fps 61.8
-fps 59.8
-fps 55.9
-fps 55.2
-fps 53.0
-fps 60.3
-fps 4.4
