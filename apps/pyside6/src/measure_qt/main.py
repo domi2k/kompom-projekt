@@ -48,9 +48,9 @@ class Backend(QObject):
     def _get_shader_dir(self) -> str:
         return QUrl.fromLocalFile(str(HERE / "shaders") + "/").toString()
 
-    mock = Property("QVariantMap", _get_mock, constant=True)
-    geometry = Property("QVariantMap", _get_geometry, constant=True)
-    tokens = Property("QVariantMap", _get_tokens, constant=True)
+    mock = Property(dict, _get_mock, constant=True)
+    geometry = Property(dict, _get_geometry, constant=True)
+    tokens = Property(dict, _get_tokens, constant=True)
     shaderDir = Property(str, _get_shader_dir, constant=True)
 
 
@@ -83,6 +83,7 @@ def main() -> None:
             "backend": backend,
             "startX": int(os.environ.get("MEASURE_X", -1)),
             "startY": int(os.environ.get("MEASURE_Y", -1)),
+            "startTheme": os.environ.get("MEASURE_THEME", ""),
         }
     )
     engine.addImportPath(str(HERE / "qml"))

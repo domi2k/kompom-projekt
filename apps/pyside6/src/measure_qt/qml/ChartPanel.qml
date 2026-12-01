@@ -107,6 +107,9 @@ Rectangle {
         marginRight: 16
         marginTop: 6
         marginBottom: 2
+        gridSmoothing: 0
+        axisXSmoothing: 0
+        axisYSmoothing: 0
         theme: GraphsTheme {
             colorScheme: GraphsTheme.ColorScheme.Dark  // fixed; every color is overridden below
             backgroundVisible: false
@@ -122,7 +125,7 @@ Rectangle {
             axisX.subColor: Theme.chartGrid
             axisX.mainWidth: 1
             axisX.labelTextColor: Theme.subtle
-            axisY.mainColor: Theme.chartGrid
+            axisY.mainColor: "transparent"
             axisY.subColor: Theme.chartGrid
             axisY.labelTextColor: Theme.subtle
         }
@@ -133,6 +136,8 @@ Rectangle {
             subTickCount: 0
             labelFormat: "%.0f"
             lineVisible: true
+            color: Theme.chartGrid
+            subColor: Theme.chartGrid
             labelDelegate: Item {
                 property string text
                 implicitWidth: xl.implicitWidth
@@ -147,6 +152,8 @@ Rectangle {
             subTickCount: 0
             labelFormat: "%.0f"
             lineVisible: false
+            color: Theme.chartGrid
+            subColor: Theme.chartGrid
             labelDelegate: Item {
                 property string text
                 implicitWidth: lbl.implicitWidth

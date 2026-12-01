@@ -7,6 +7,7 @@ Window {
     required property var backend
     property int startX: -1
     property int startY: -1
+    property string startTheme: ""
 
     width: backend.tokens.layout.window.width
     height: backend.tokens.layout.window.height
@@ -19,7 +20,7 @@ Window {
     Component.onCompleted: {
         Theme.tokens = backend.tokens;
         Sim.mock = backend.mock;
-        Theme.dark = backend.mock.config.settings.theme !== "light";
+        Theme.dark = (startTheme || backend.mock.config.settings.theme) !== "light";
         if (startX >= 0) { x = startX; y = startY; }
     }
 

@@ -11,6 +11,8 @@ import asyncio
 import math
 import os
 import time
+from dataclasses import dataclass
+from typing import cast
 
 import flet as ft
 import flet.canvas as cv
@@ -28,6 +30,17 @@ LAYOUT = TOKENS["layout"]
 BAR = LAYOUT["chartBarHeight"]
 EASE = ft.AnimationCurve.EASE_OUT_CUBIC
 MINUS = "—"
+
+
+@dataclass
+class Seg:
+    """Segmented control parts that are re-coloured on theme change."""
+
+    box: ft.Container
+    indicator: ft.Container
+    labels: list[ft.Text]
+    options: list[str]
+    outlined: bool
 
 
 class Tween:
@@ -67,7 +80,7 @@ class App:
         self.theme = "dark"
         self.t = TOKENS["themes"]["dark"]
         self.themed: list[tuple[object, str, str, float | None]] = []
-        self.segs: list[ft.Container] = []
+        self.segs: list[Seg] = []
         self.dialogs: list[ft.AlertDialog] = []
 
         s = self.mock["config"]["settings"]
@@ -179,11 +192,7 @@ class App:
             box.bgcolor = ft.Colors.TRANSPARENT
         else:
             self.tc(box, "bgcolor", "hover")
-        box.labels = labels  # type: ignore[attr-defined]
-        box.indicator = indicator  # type: ignore[attr-defined]
-        box.outlined = outlined  # type: ignore[attr-defined]
-        box.options = [v for v, _ in options]  # type: ignore[attr-defined]
-        self.segs.append(box)
+        self.segs.append(Seg(box, indicator, labels, [v for v, _ in options], outlined))
         return box
 
     def hairline(self, vertical: bool = False) -> ft.Container:
@@ -242,6 +251,9 @@ class App:
         b.data = active
         self.style_tool(b)
         return shad.Tooltip(content=b, message=tip, wait_duration=ft.Duration(milliseconds=400))
+
+    def btn(self, key: str) -> shad.IconButton:
+        return cast(shad.IconButton, self.tools[key].content)
 
     def style_tool(self, b: shad.IconButton) -> None:
         active = bool(b.data)
@@ -486,7 +498,9 @@ class App:
             left=0,
             right=0,
         )
-        body = ft.Container(self.chart, padding=ft.Padding.only(left=4, right=16, bottom=8, top=4), expand=True)
+        body = ft.Container(
+            self.chart, padding=ft.Padding.only(left=4, right=16, bottom=8, top=4), expand=True
+        )
         content = ft.Stack(
             [ft.Column([header, body], spacing=0, expand=True), handle],
             expand=True,
@@ -604,7 +618,7 @@ class App:
             on_change=lambda e: self.set_setting(key, e.control.value),
         )
 
-    def build_settings(self) -> shad.Dialog:
+    def build_settings(self) -> ft.AlertDialog:
         o = self.mock["config"]["settings"]
         self.theme_tabs = self.segmented(
             [("dark", "Dark"), ("light", "Light")],
@@ -635,7 +649,7 @@ class App:
         )
         return self.dialog("Settings", content)
 
-    def build_calibration(self) -> shad.Dialog:
+    def build_calibration(self) -> ft.AlertDialog:
         c = self.mock["config"]["calibration"]
         self.ref_h = shad.Input(
             value=f"{c['referenceHorizontal']:.1f}",
@@ -776,20 +790,20 @@ class App:
         end = {"az": v["az"], "el": v["el"], "dist": CAM["distance"], "t": np.array(CAM["target"], float)}
         self.cam_anim = (time.perf_counter(), start, end)
         for k in ("3d", "top", "side"):
-            self.tools[k].content.data = k == view
-            self.style_tool(self.tools[k].content)
+            self.btn(k).data = k == view
+            self.style_tool(self.btn(k))
         self.toolbar_box.update()
 
     def toggle_points(self, e) -> None:
         self.show_points = not self.show_points
-        b = self.tools["points"].content
+        b = self.btn("points")
         b.data = self.show_points
         self.style_tool(b)
         b.update()
 
     def toggle_solid(self, e) -> None:
         self.show_solid = not self.show_solid
-        b = self.tools["solid"].content
+        b = self.btn("solid")
         b.data = self.show_solid
         self.style_tool(b)
         b.update()
@@ -878,15 +892,15 @@ class App:
             d.shape = ft.RoundedRectangleBorder(radius=8, side=ft.BorderSide(1, self.c("border")))
         self.panel.border = ft.Border.only(left=ft.BorderSide(1, self.c("border")))
         self.chart_box.border = ft.Border.only(top=ft.BorderSide(1, self.c("border")))
-        for b in [t.content for t in self.tools.values()]:
+        for b in [cast(shad.IconButton, t.content) for t in self.tools.values()]:
             self.style_tool(b)
-        for box in self.segs:
-            for t, v in zip(box.labels, box.options, strict=False):
-                t.color = self.c("foreground" if v == box.data else "muted")
-            if box.outlined:
-                box.border = ft.Border.all(1, self.c("borderStrong"))
+        for seg in self.segs:
+            for t, v in zip(seg.labels, seg.options, strict=False):
+                t.color = self.c("foreground" if v == seg.box.data else "muted")
+            if seg.outlined:
+                seg.box.border = ft.Border.all(1, self.c("borderStrong"))
             else:
-                box.indicator.border = ft.Border.all(1, self.c("border"))
+                seg.indicator.border = ft.Border.all(1, self.c("border"))
         self.style_chart()
         p.update()
 

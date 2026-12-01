@@ -1,0 +1,14 @@
+fps 1.5
+fps 0.0
+fps 0.0
+fps 0.0
+fps 0.0
+fps 25.9
+fps 53.6
+fps 51.8
+fps 48.6
+fps 47.5
+fps 48.8
+fps 37.8
+fps 0.0
+fps 18.4

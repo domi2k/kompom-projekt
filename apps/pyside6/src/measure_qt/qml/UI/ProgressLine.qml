@@ -13,7 +13,6 @@ Rectangle {
         height: parent.height
         radius: 2
         width: bar.width * Math.max(0, Math.min(1, bar.value))
-        Behavior on width { NumberAnimation { duration: 100 } }
         color: bar.fillColor
         Behavior on color { ColorAnimation { duration: 300 } }
         SequentialAnimation on opacity {

@@ -29,7 +29,7 @@ SCENE_KEYS = list(TOKENS["themes"]["dark"]["scene"].keys())
 
 def palette(theme: str) -> dict[str, tuple[float, ...]]:
     t = TOKENS["themes"][theme]
-    p = {k: hex_rgb(v) for k, v in t["scene"].items()}
+    p: dict[str, tuple[float, ...]] = {k: hex_rgb(v) for k, v in t["scene"].items()}
     p["viewport"] = hex_rgb(t["viewport"])
     p["foreground"] = hex_rgb(t["foreground"])
     return p
@@ -266,7 +266,7 @@ class Renderer:
 
     # ------------------------------------------------------------ primitives
     def _lines(
-        self, pairs: np.ndarray, color: str, width: float = 1.0, dash: list[int] | None = None
+        self, pairs: np.ndarray, color: str, width: float = 1.0, dash: list[float] | None = None
     ) -> cv.Shape | None:
         if len(pairs) == 0:
             return None
@@ -276,7 +276,9 @@ class Renderer:
         if not ok.any():
             return None
         xs, ys = x.reshape(-1, 2)[ok], y.reshape(-1, 2)[ok]
-        pts = [ft.Offset(float(a), float(b)) for a, b in zip(xs.ravel(), ys.ravel(), strict=False)]
+        pts: list[ft.Offset | tuple[float, float]] = [
+            (float(a), float(b)) for a, b in zip(xs.ravel(), ys.ravel(), strict=False)
+        ]
         paint = ft.Paint(color=color, stroke_width=width, stroke_dash_pattern=dash)
         return cv.Points(points=pts, point_mode=cv.PointMode.LINES, paint=paint)
 
@@ -310,7 +312,9 @@ class Renderer:
             return None
         x, y, z = self.cam.project(p)
         ok = z > 1
-        pts = [ft.Offset(float(a), float(b)) for a, b in zip(x[ok], y[ok], strict=False)]
+        pts: list[ft.Offset | tuple[float, float]] = [
+            (float(a), float(b)) for a, b in zip(x[ok], y[ok], strict=False)
+        ]
         return cv.Points(
             points=pts,
             point_mode=cv.PointMode.POINTS,
@@ -382,7 +386,7 @@ class Renderer:
             fresh = vis & (self.reveal > v.uangle - 30)
             old = vis & ~fresh
             pts_c = self.colors["points"]
-            add(self._points(to_world(self.cloud[old]), rgb_hex(pts_c, 0.85 * v.points), 2.4))
+            add(self._points(to_world(self.cloud[old]), rgb_hex(pts_c, 0.85 * v.points), 2.2))
             add(
                 self._points(
                     to_world(self.cloud[fresh]), rgb_hex(mix(pts_c, (1, 1, 1, 1), 0.35), v.points), 3.4
