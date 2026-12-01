@@ -1,0 +1,37 @@
+[project]
+name = "measure-flet"
+version = "0.1.0"
+description = "LiDAR measurement UI - Flet / flet-shadcn-ui implementation"
+requires-python = ">=3.12"
+dependencies = [
+    "flet==1.1.4",
+    "flet-desktop==1.1.4",
+    "flet-shadcn-ui==1.1.4",
+    "flet-charts==1.1.4",
+    "numpy>=2.3",
+]
+
+[project.scripts]
+measure-flet = "measure_flet.main:main"
+
+[dependency-groups]
+dev = ["ruff>=0.14", "ty>=0.0.1"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/measure_flet"]
+
+# The default "light" Linux desktop client does not include the shadcn/charts
+# extensions; the "full" client does.
+[tool.flet]
+desktop_flavor = "full"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]

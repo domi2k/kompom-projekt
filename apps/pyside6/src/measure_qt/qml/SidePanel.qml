@@ -154,8 +154,7 @@ Rectangle {
                 width: (parent.width - 8) / 2
                 text: Sim.phase === "scanning" ? "Pause" : Sim.phase === "paused" ? "Resume" : "Start"
                 icon: Sim.phase === "scanning" ? "pause" : "play"
-                iconFill: true
-                iconSize: 13
+                iconSize: 14
                 enabledState: Sim.phase !== "processing"
                 onClicked: Sim.primary()
             }
@@ -164,8 +163,7 @@ Rectangle {
                 variant: "outline"
                 text: "Stop"
                 icon: "square"
-                iconFill: true
-                iconSize: 11
+                iconSize: 14
                 enabledState: Sim.running
                 onClicked: Sim.stop()
             }

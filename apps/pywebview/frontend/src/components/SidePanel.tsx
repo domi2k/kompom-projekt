@@ -128,13 +128,13 @@ function Controls() {
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.12 }}
             >
-              <Icon className="size-3.5" fill="currentColor" strokeWidth={0} />
+              <Icon className="size-3.5" strokeWidth={1.75} />
               {label}
             </motion.span>
           </AnimatePresence>
         </Button>
         <Button variant="outline" className="flex-1" onClick={stop} disabled={!running}>
-          <Square className="size-3" fill="currentColor" strokeWidth={0} />
+          <Square className="size-3.5" strokeWidth={1.75} />
           Stop
         </Button>
       </div>
