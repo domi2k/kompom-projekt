@@ -1,0 +1,14 @@
+module UI
+singleton Theme 1.0 Theme.qml
+singleton Sim 1.0 Sim.qml
+Icon 1.0 Icon.qml
+IconButton 1.0 IconButton.qml
+UiButton 1.0 UiButton.qml
+Tip 1.0 Tip.qml
+ValueRow 1.0 ValueRow.qml
+ProgressLine 1.0 ProgressLine.qml
+Segmented 1.0 Segmented.qml
+Select 1.0 Select.qml
+Field 1.0 Field.qml
+ModalDialog 1.0 ModalDialog.qml
+Hairline 1.0 Hairline.qml

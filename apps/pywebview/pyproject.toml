@@ -1,0 +1,26 @@
+[project]
+name = "measure-webview"
+version = "0.1.0"
+description = "LiDAR measurement UI - PyWebView + React implementation"
+requires-python = ">=3.12"
+dependencies = [
+    "pywebview[gtk]==6.2.1 ; sys_platform == 'linux'",
+    "pywebview==6.2.1 ; sys_platform != 'linux'",
+]
+
+[project.scripts]
+measure-webview = "measure_webview.main:main"
+
+[dependency-groups]
+dev = ["ruff>=0.14", "ty>=0.0.1"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
