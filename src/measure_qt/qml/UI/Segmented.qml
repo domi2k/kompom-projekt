@@ -5,18 +5,12 @@ Rectangle {
     id: seg
     property var options: []        // [{ value, label }]
     property string value: ""
-    property int itemHeight: 22
-    property int fontSize: 12
-    property bool outlined: false
-    property bool fill: false
     signal picked(string value)
 
-    implicitHeight: itemHeight + 4
+    implicitHeight: 26
     implicitWidth: row.implicitWidth + 4
     radius: 6
-    color: outlined ? "transparent" : Theme.hover
-    border.width: outlined ? 1 : 0
-    border.color: Theme.borderStrong
+    color: Theme.hover
 
     readonly property int index: {
         for (let i = 0; i < options.length; i++) if (options[i].value === value) return i;
@@ -26,12 +20,11 @@ Rectangle {
     Rectangle {
         id: indicator
         y: 2
-        height: seg.itemHeight
+        height: 22
         radius: 4
         x: rep.count > seg.index && rep.itemAt(seg.index) ? rep.itemAt(seg.index).x + 2 : 2
         width: rep.count > seg.index && rep.itemAt(seg.index) ? rep.itemAt(seg.index).width : 0
-        color: seg.outlined ? Theme.pressed : Theme.background
-        border.width: seg.outlined ? 0 : 1
+        color: Theme.background
         border.color: Theme.border
         Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
@@ -46,8 +39,8 @@ Rectangle {
             model: seg.options
             Item {
                 required property var modelData
-                width: seg.fill ? (seg.width - 4) / seg.options.length : label.implicitWidth + 16
-                height: seg.itemHeight
+                width: label.implicitWidth + 16
+                height: 22
                 Text {
                     id: label
                     anchors.centerIn: parent
@@ -55,7 +48,7 @@ Rectangle {
                     color: modelData.value === seg.value ? Theme.foreground : area.containsMouse ? Theme.foreground : Theme.muted
                     Behavior on color { ColorAnimation { duration: 150 } }
                     font.family: Theme.sans
-                    font.pixelSize: seg.fontSize
+                    font.pixelSize: 12
                 }
                 MouseArea {
                     id: area

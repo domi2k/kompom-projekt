@@ -5,7 +5,6 @@ Rectangle {
     property string icon: "x"
     property bool active: false
     property string tip: ""
-    property int iconSize: 14
     property real iconRotation: 0
     signal clicked
 
@@ -20,7 +19,6 @@ Rectangle {
     Icon {
         anchors.centerIn: parent
         name: btn.icon
-        size: btn.iconSize
         rotation: btn.iconRotation
         color: btn.active || area.containsMouse ? Theme.foreground : Theme.muted
     }

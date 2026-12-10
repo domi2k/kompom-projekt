@@ -4,14 +4,16 @@ import QtQuick3D
 import Measure
 import UI
 
-// Interactive Qt Quick 3D scene: the rotating platform with the scanned object.
+// Interactive Qt Quick 3D scene: the platform with the scanned box. The platform stands still
+// on screen, as if the camera turned with it, so the outline builds up in place.
 // Data is Z-up millimetres; the scene lives in a Node rotated -90 deg about X
 // so that it maps onto Qt's Y-up world.
 Item {
     id: root
     required property var backend
-    readonly property var cfg: Sim.cfg
-    readonly property var geo: backend.geometry
+    readonly property var platform: Device.platform
+    readonly property var box: Device.boxGeometry
+    readonly property var result: Device.result || ({ length: 0, width: 0, height: 0, x: 0, y: 0, orientation: 0 })
     readonly property var cam: backend.tokens.camera
     readonly property real deg: Math.PI / 180
 
@@ -46,18 +48,23 @@ Item {
         camAnim.start();
     }
     Connections {
-        target: Sim
-        function onCameraNonceChanged() { root.goTo(Sim.view) }
+        target: AppState
+        function onCameraNonceChanged() { root.goTo(AppState.view) }
     }
 
     // ------------------------------------------------------------------ reveal animation
-    readonly property bool done: Sim.phase === "completed"
-    readonly property real eModel: done ? Sim.ease(Sim.revealT / 0.7) : 0
-    readonly property real eBox: done ? Sim.ease((Sim.revealT - 0.15) / 0.6) : 0
-    readonly property real eDims: done ? Sim.ease((Sim.revealT - 0.35) / 0.6) : 0
-    property real solidVis: Sim.showSolid ? 1 : 0
+    readonly property bool done: !!Device.result
+    property real revealT: 0        // seconds since completion
+    onDoneChanged: revealT = 0
+    FrameAnimation {
+        running: root.done && root.revealT < 2
+        onTriggered: root.revealT += Math.min(frameTime, 0.1)
+    }
+    readonly property real eModel: done ? AppState.ease(revealT / 0.7) : 0
+    readonly property real eDims: done ? AppState.ease((revealT - 0.35) / 0.6) : 0
+    property real solidVis: AppState.showSolid ? 1 : 0
     Behavior on solidVis { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-    property real pointVis: Sim.showPoints ? (done ? 0.55 : 1) : 0
+    property real pointVis: AppState.showPoints ? (done ? 0.8 : 1) : 0
     Behavior on pointVis { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 
     component LineMat: PrincipledMaterial {
@@ -67,7 +74,6 @@ Item {
     }
     component Lines: Model {
         property alias segments: lg.segments
-        property alias dash: lg.dash
         property color color: Theme.foreground
         property real alpha: 1
         geometry: LineGeometry { id: lg }
@@ -118,22 +124,25 @@ Item {
             id: zup
             eulerRotation.x: -90
 
-            // ---------------------------------------------------------- rotating platform
+            // ---------------------------------------------------------- platform
             Node {
-                id: platform
-                eulerRotation.z: Sim.angle
-
                 Model {
-                    z: -root.cfg.platform.thickness / 2
-                    geometry: CylinderGeometry { radius: root.cfg.platform.diameter / 2; height: root.cfg.platform.thickness; }
+                    z: -root.platform.thickness / 2
+                    geometry: CylinderGeometry { radius: root.platform.radius; height: root.platform.thickness }
                     materials: Solid { baseColor: Theme.platform }
                 }
-                Lines { segments: root.geo.platformMarks; color: Theme.platformEdge }
-                Lines { segments: root.geo.platformCenter; color: Theme.bbox; alpha: 0.8 }
+                Lines { segments: root.platform.marks; color: Theme.platformEdge }
+                Lines { segments: root.platform.center; color: Theme.bbox; alpha: 0.8 }
+
+                // ruler: distance from the centre
+                Node {
+                    visible: AppState.showRuler
+                    Lines { segments: root.platform.ruler; color: Theme.dimension; alpha: 0.4; z: 0.3 }
+                }
 
                 // point cloud (GPU reveal by capture angle, see shaders/points.*)
                 Model {
-                    geometry: PointCloudGeometry { points: Sim.mock.cloud }
+                    geometry: PointCloudGeometry { points: Device.cloud }
                     castsShadows: false
                     receivesShadows: false
                     materials: CustomMaterial {
@@ -144,37 +153,23 @@ Item {
                         destinationBlend: CustomMaterial.OneMinusSrcAlpha
                         depthDrawMode: Material.NeverDepthDraw
                         cullMode: Material.NoCulling
-                        property real uAngle: Sim.phase === "idle" ? -1 : (Sim.phase === "processing" || Sim.phase === "completed") ? 10000 : Sim.angle
-                        property real uSize: 2.6
+                        property real uAngle: Device.phase === "scanning" ? Device.angle : 10000
+                        property real uSize: 3.2
                         property vector2d uViewport: Qt.vector2d(view.width, view.height)
-                        property color uColor: Theme.lin(Theme.points)
+                        property color uColor: Theme.points
                         property real uOpacity: root.pointVis
                     }
                 }
 
-                // object + reconstruction
+                // measured box
                 Node {
                     id: objectNode
-                    position: Qt.vector3d(root.cfg.object.x, root.cfg.object.y, 0)
-                    eulerRotation.z: root.cfg.object.orientation
-                    readonly property real len: root.cfg.object.length
-                    readonly property real wid: root.cfg.object.width
-                    readonly property real hgt: root.cfg.object.height
+                    position: Qt.vector3d(10 * root.result.x, 10 * root.result.y, 0)
+                    eulerRotation.z: root.result.orientation
+                    readonly property real len: 10 * root.result.length
+                    readonly property real wid: 10 * root.result.width
+                    readonly property real hgt: 10 * root.result.height
 
-                    Model {
-                        source: "#Cube"
-                        z: objectNode.hgt / 2
-                        scale: Qt.vector3d(objectNode.len / 100, objectNode.wid / 100, objectNode.hgt / 100)
-                        visible: opacity > 0.01
-                        opacity: 0.5 * (1 - root.eModel) * root.solidVis
-                        materials: Solid { baseColor: Theme.object; alphaMode: PrincipledMaterial.Blend; depthDrawMode: Material.NeverDepthDraw }
-                    }
-                    Lines {
-                        segments: root.geo.objectEdges
-                        color: Theme.object
-                        alpha: 0.75 * (1 - root.eModel) * root.solidVis
-                        visible: alpha > 0.01
-                    }
                     Node {
                         visible: root.eModel > 0.001 && root.solidVis > 0.01
                         scale.z: Math.max(0.001, root.eModel)
@@ -185,17 +180,29 @@ Item {
                             opacity: 0.16 * root.eModel * root.solidVis
                             materials: PrincipledMaterial { baseColor: Theme.model; roughness: 1; alphaMode: PrincipledMaterial.Blend; depthDrawMode: Material.NeverDepthDraw }
                         }
-                        Lines { segments: root.geo.objectEdges; color: Theme.model; alpha: root.eModel * root.solidVis }
+                        Lines { segments: root.box.edges; color: Theme.model; alpha: root.eModel * root.solidVis }
+                    }
+                    // the measured outline at the height of the side beam, where the points are
+                    Repeater3D {
+                        model: [{ x: 0, y: 1 }, { x: 0, y: -1 }, { x: 1, y: 0 }, { x: -1, y: 0 }]
+                        Model {
+                            required property var modelData
+                            source: "#Cube"
+                            visible: root.done && root.solidVis > 0.01
+                            position: Qt.vector3d(modelData.x * objectNode.len / 2, modelData.y * objectNode.wid / 2, root.box.beamHeight)
+                            scale: Qt.vector3d(((modelData.y ? objectNode.len : 0) + 1.5) / 100, ((modelData.x ? objectNode.wid : 0) + 1.5) / 100, 0.015)
+                            materials: LineMat { baseColor: Theme.model; opacity: root.eModel * root.solidVis }
+                        }
                     }
                     Node {
-                        visible: root.eBox > 0.001
-                        Lines { segments: root.geo.bbox; dash: 4; color: Theme.bbox; alpha: 0.9 * root.eBox }
-                        Lines { segments: root.geo.dims; color: Theme.dimension; alpha: root.eDims }
-                        Lines { segments: root.geo.centerMark; color: Theme.dimension; alpha: 0.8 * root.eDims }
+                        visible: root.eDims > 0.001
+                        z: 0.5  // above the platform surface
+                        Lines { segments: root.box.dims; color: Theme.dimension; alpha: root.eDims }
+                        Lines { segments: root.box.centerMark; color: Theme.dimension; alpha: 0.8 * root.eDims }
                     }
                     Repeater3D {
                         id: anchors3d
-                        model: root.geo.labelAnchors
+                        model: root.box.labelAnchors
                         Node {
                             required property var modelData
                             position: Qt.vector3d(modelData[0], modelData[1], modelData[2])
@@ -207,7 +214,7 @@ Item {
     }
 
     // ------------------------------------------------------------------ dimension labels (screen space)
-    readonly property var dimTexts: [cfg.object.length.toFixed(1), cfg.object.width.toFixed(1), cfg.object.height.toFixed(1)]
+    readonly property var dimTexts: [result.length.toFixed(1), result.width.toFixed(1), result.height.toFixed(1)]
     Repeater {
         id: labels
         model: 3

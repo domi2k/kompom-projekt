@@ -26,33 +26,15 @@ def _set_bounds(geom: QQuick3DGeometry, pts: np.ndarray) -> None:
     geom.setBounds(QVector3D(*map(float, lo)), QVector3D(*map(float, hi)))
 
 
-def _dashify(pairs: np.ndarray, dash: float, gap: float) -> np.ndarray:
-    out = []
-    for a, b in pairs.reshape(-1, 2, 3):
-        length = float(np.linalg.norm(b - a))
-        if length == 0:
-            continue
-        u = (b - a) / length
-        s = 0.0
-        while s < length:
-            e = min(length, s + dash)
-            out.append(a + u * s)
-            out.append(a + u * e)
-            s += dash + gap
-    return np.asarray(out, dtype=np.float32).reshape(-1, 3)
-
-
 @QmlElement
 class LineGeometry(QQuick3DGeometry):
     """Line segments from a flat [x1,y1,z1,x2,y2,z2,...] list."""
 
     segmentsChanged = Signal()
-    dashChanged = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._segments: list[float] = []
-        self._dash = 0.0
 
     def _get_segments(self) -> list:
         return self._segments
@@ -62,21 +44,10 @@ class LineGeometry(QQuick3DGeometry):
         self._rebuild()
         self.segmentsChanged.emit()
 
-    def _get_dash(self) -> float:
-        return self._dash
-
-    def _set_dash(self, value: float) -> None:
-        self._dash = float(value)
-        self._rebuild()
-        self.dashChanged.emit()
-
     segments = Property(list, _get_segments, _set_segments, notify=segmentsChanged)
-    dash = Property(float, _get_dash, _set_dash, notify=dashChanged)
 
     def _rebuild(self) -> None:
         pts = np.asarray(self._segments, dtype=np.float32).reshape(-1, 3)
-        if self._dash > 0 and len(pts):
-            pts = _dashify(pts, self._dash, self._dash * 0.75)
         self.clear()
         self.setPrimitiveType(QQuick3DGeometry.PrimitiveType.Lines)
         self.setStride(12)

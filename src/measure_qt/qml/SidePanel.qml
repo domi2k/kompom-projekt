@@ -1,4 +1,5 @@
 import QtQuick
+import Measure
 import UI
 
 Rectangle {
@@ -7,13 +8,23 @@ Rectangle {
 
     Hairline { anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom; width: 1 }
 
-    readonly property var v: Sim.values
-    readonly property bool final: Sim.phase === "completed"
-    readonly property string tone: !v ? "none" : final ? "default" : "muted"
-    readonly property int dur: final ? 700 : 250
+    readonly property var v: Device.result
+    readonly property string tone: v ? "default" : "none"
+    readonly property bool connected: Device.phase !== "disconnected" && Device.phase !== "connecting"
+    readonly property real progress: scanning ? Device.angle / 360 : Device.phase === "processing" || Device.phase === "completed" || Device.opened ? 1 : 0
+    readonly property bool scanning: Device.phase === "scanning"
+    readonly property bool ready: Device.phase === "idle" || Device.phase === "completed"
+    readonly property var phaseLabel: ({ disconnected: "Not connected", connecting: "Connecting", idle: "Idle", scanning: "Scanning", processing: "Processing", completed: "Completed" })
+
+    // last reading of each lidar
+    property string sideReading: "—"
+    property string topReading: "—"
+    Connections {
+        target: Device
+        function onSampled(sensor, angle, distance, strength, valid) { panel[sensor + "Reading"] = valid ? String(distance) : "—"; }
+    }
 
     Column {
-        id: top
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
@@ -27,7 +38,7 @@ Rectangle {
             Rectangle {
                 id: dot
                 width: 6; height: 6; radius: 3
-                color: Theme.accent
+                color: panel.connected ? Theme.accent : Theme.subtle
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
@@ -35,7 +46,7 @@ Rectangle {
                 anchors.left: dot.right
                 anchors.leftMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Connected"
+                text: panel.connected ? "Connected" : panel.phaseLabel[Device.phase]
                 color: Theme.foreground
                 font.family: Theme.sans
                 font.pixelSize: 13
@@ -44,7 +55,7 @@ Rectangle {
                 anchors.left: status.right
                 anchors.leftMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
-                text: Sim.port.replace("/dev/", "")
+                text: Device.port.replace("/dev/", "")
                 color: Theme.subtle
                 font.family: Theme.mono
                 font.pixelSize: 12
@@ -54,19 +65,19 @@ Rectangle {
                 anchors.rightMargin: -6
                 anchors.verticalCenter: parent.verticalCenter
                 icon: "settings"
-                onClicked: Sim.settingsOpen = true
+                onClicked: AppState.settingsOpen = true
             }
         }
         Item { width: 1; height: 8 }
         Hairline { width: parent.width }
         Item { width: 1; height: 8 }
 
-        ValueRow { width: parent.width; label: "Length"; unit: "mm"; has: !!panel.v; value: panel.v ? panel.v.length : 0; tone: panel.tone; duration: panel.dur }
-        ValueRow { width: parent.width; label: "Width"; unit: "mm"; has: !!panel.v; value: panel.v ? panel.v.width : 0; tone: panel.tone; duration: panel.dur }
-        ValueRow { width: parent.width; label: "Height"; unit: "mm"; has: !!panel.v; value: panel.v ? panel.v.height : 0; tone: panel.tone; duration: panel.dur }
-        ValueRow { width: parent.width; label: "Position X"; unit: "mm"; signed: true; has: !!panel.v; value: panel.v ? panel.v.x : 0; tone: panel.tone; duration: panel.dur }
-        ValueRow { width: parent.width; label: "Position Y"; unit: "mm"; signed: true; has: !!panel.v; value: panel.v ? panel.v.y : 0; tone: panel.tone; duration: panel.dur }
-        ValueRow { width: parent.width; label: "Orientation"; unit: "°"; has: !!panel.v; value: panel.v ? panel.v.orientation : 0; tone: panel.tone; duration: panel.dur }
+        ValueRow { width: parent.width; label: "Length"; unit: "cm"; has: !!panel.v; value: panel.v ? panel.v.length : 0; tone: panel.tone }
+        ValueRow { width: parent.width; label: "Width"; unit: "cm"; has: !!panel.v; value: panel.v ? panel.v.width : 0; tone: panel.tone }
+        ValueRow { width: parent.width; label: "Height"; unit: "cm"; has: !!panel.v; value: panel.v ? panel.v.height : 0; tone: panel.tone }
+        ValueRow { width: parent.width; label: "Position X"; unit: "cm"; signed: true; has: !!panel.v; value: panel.v ? panel.v.x : 0; tone: panel.tone }
+        ValueRow { width: parent.width; label: "Position Y"; unit: "cm"; signed: true; has: !!panel.v; value: panel.v ? panel.v.y : 0; tone: panel.tone }
+        ValueRow { width: parent.width; label: "Orientation"; unit: "°"; has: !!panel.v; value: panel.v ? panel.v.orientation : 0; tone: panel.tone }
 
         Item { width: 1; height: 8 }
         Hairline { width: parent.width }
@@ -78,23 +89,19 @@ Rectangle {
             Text {
                 id: phaseText
                 anchors.verticalCenter: parent.verticalCenter
-                text: Sim.phaseLabel[Sim.phase]
+                text: Device.opened ? "Opened " + Device.opened : panel.phaseLabel[Device.phase]
                 color: Theme.muted
                 font.family: Theme.sans
                 font.pixelSize: 13
                 // swap animation when the phase changes
-                property string shown: Sim.phase
                 onTextChanged: swap.restart()
-                SequentialAnimation {
-                    id: swap
-                    NumberAnimation { target: phaseText; property: "opacity"; from: 0; to: 1; duration: 150 }
-                }
-                Behavior on y { NumberAnimation { duration: 150 } }
+                NumberAnimation { id: swap; target: phaseText; property: "opacity"; from: 0; to: 1; duration: 150 }
             }
             Text {
                 anchors.right: pct.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: Math.floor(Sim.progress * 100)
+                visible: !Device.opened
+                text: Math.floor(panel.progress * 100)
                 color: Theme.foreground
                 font.family: Theme.mono
                 font.pixelSize: 13
@@ -105,6 +112,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 32
                 leftPadding: 6
+                visible: !Device.opened
                 text: "%"
                 color: Theme.subtle
                 font.family: Theme.mono
@@ -114,30 +122,23 @@ Rectangle {
         Item { width: 1; height: 4 }
         ProgressLine {
             width: parent.width
-            value: Sim.progress
-            pulse: Sim.phase === "processing"
-            fillColor: Sim.phase === "completed" ? Qt.rgba(Theme.foreground.r, Theme.foreground.g, Theme.foreground.b, 0.7) : Theme.accent
+            value: panel.progress
+            pulse: Device.phase === "processing"
+            fillColor: Device.result ? Qt.rgba(Theme.foreground.r, Theme.foreground.g, Theme.foreground.b, 0.7) : Theme.accent
         }
         Item { width: 1; height: 10 }
 
-        readonly property int i: Sim.sampleIndex
-        function reading(d, s) { return s < Sim.minStrength ? "—" : Sim.fmt(d, 1, false); }
-        ValueRow {
-            width: parent.width; label: "Platform"; unit: "°"
-            textOverride: Sim.fmt(Sim.angle % 360, 1, false)
-            tone: Sim.phase === "idle" && Sim.angle === 0 ? "none" : "default"
-        }
-        ValueRow {
-            width: parent.width; label: "Horizontal"; unit: "mm"
-            readonly property bool live: top.i >= 0
-            textOverride: live ? top.reading(Sim.samples.h[top.i], Sim.samples.hs[top.i]) : "—"
-            tone: live ? "default" : "none"
-        }
-        ValueRow {
-            width: parent.width; label: "Vertical"; unit: "mm"
-            readonly property bool live: top.i >= 0
-            textOverride: live ? top.reading(Sim.samples.v[top.i], Sim.samples.vs[top.i]) : "—"
-            tone: live ? "default" : "none"
+        ValueRow { width: parent.width; label: "Platform"; unit: "°"; textOverride: AppState.fmt(Device.angle % 360) }
+        ValueRow { width: parent.width; label: "Horizontal"; unit: "cm"; textOverride: panel.sideReading }
+        ValueRow { width: parent.width; label: "Vertical"; unit: "cm"; textOverride: panel.topReading }
+        Item { width: 1; height: 10 }
+        Text {
+            width: parent.width
+            text: Device.message || (panel.connected && !Device.calibrated ? "Calibrate before measuring" : "")
+            color: Theme.muted
+            wrapMode: Text.Wrap
+            font.family: Theme.sans
+            font.pixelSize: 13
         }
     }
 
@@ -152,29 +153,39 @@ Rectangle {
             spacing: 8
             UiButton {
                 width: (parent.width - 8) / 2
-                text: Sim.phase === "scanning" ? "Pause" : Sim.phase === "paused" ? "Resume" : "Start"
-                icon: Sim.phase === "scanning" ? "pause" : "play"
-                iconSize: 14
-                enabledState: Sim.phase !== "processing"
-                onClicked: Sim.primary()
+                text: "Start"
+                icon: "play"
+                enabledState: panel.ready && Device.calibrated
+                onClicked: Device.scanBox()
             }
             UiButton {
                 width: (parent.width - 8) / 2
                 variant: "outline"
                 text: "Stop"
                 icon: "square"
-                iconSize: 14
-                enabledState: Sim.running
-                onClicked: Sim.stop()
+                enabledState: panel.scanning
+                onClicked: Device.stop()
             }
         }
-        UiButton {
+        Row {
             width: parent.width
-            variant: "outline"
-            text: "Calibrate"
-            icon: "crosshair"
-            enabledState: !Sim.running
-            onClicked: Sim.calibrationOpen = true
+            spacing: 8
+            UiButton {
+                width: (parent.width - 8) / 2
+                variant: "outline"
+                text: "Calibrate"
+                icon: "crosshair"
+                enabledState: panel.ready
+                onClicked: AppState.calibrationOpen = true
+            }
+            UiButton {
+                width: (parent.width - 8) / 2
+                variant: "outline"
+                text: "History"
+                icon: "history"
+                enabledState: !panel.scanning && Device.phase !== "processing"
+                onClicked: AppState.historyOpen = true
+            }
         }
     }
 }

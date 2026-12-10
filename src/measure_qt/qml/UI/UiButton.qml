@@ -1,12 +1,10 @@
 import QtQuick
 
-// shadcn-style button: "primary" | "outline" | "ghost"
+// shadcn-style button: "primary" | "outline"
 Rectangle {
     id: btn
     property string text: ""
     property string icon: ""
-    property bool iconFill: false
-    property int iconSize: 14
     property string variant: "primary"
     property bool enabledState: true
     signal clicked
@@ -39,9 +37,6 @@ Rectangle {
             visible: btn.icon !== ""
             anchors.verticalCenter: parent.verticalCenter
             name: btn.icon || "x"
-            size: btn.iconSize
-            fill: btn.iconFill
-            stroke: btn.iconFill ? 0 : 1.75
             color: btn.fg
         }
         Text {

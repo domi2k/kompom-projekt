@@ -1,5 +1,6 @@
 import QtQuick
 import QtGraphs
+import Measure
 import UI
 
 // Collapsible, resizable chart panel (QtGraphs GraphsView).
@@ -9,7 +10,7 @@ Rectangle {
     property bool dragging: false
     color: Theme.background
     clip: true
-    height: Sim.chartOpen ? Sim.chartHeight : bar
+    height: AppState.chartOpen ? AppState.chartHeight : bar
     Behavior on height {
         enabled: !panel.dragging
         NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
@@ -31,18 +32,18 @@ Rectangle {
         property real startH
         onPressed: (e) => {
             startY = mapToItem(null, e.x, e.y).y;
-            startH = Sim.chartOpen ? Sim.chartHeight : panel.bar;
+            startH = AppState.chartOpen ? AppState.chartHeight : panel.bar;
             panel.dragging = true;
         }
         onPositionChanged: (e) => {
             if (!pressed) return;
             const y = mapToItem(null, e.x, e.y).y;
             const h = Math.round(startH - (y - startY));
-            if (h < 120 - 40) Sim.chartOpen = false;
-            else { Sim.chartOpen = true; Sim.chartHeight = Math.min(360, Math.max(120, h)); }
+            if (h < 120 - 40) AppState.chartOpen = false;
+            else { AppState.chartOpen = true; AppState.chartHeight = Math.min(360, Math.max(120, h)); }
         }
         onReleased: panel.dragging = false
-        onDoubleClicked: Sim.chartOpen = !Sim.chartOpen
+        onDoubleClicked: AppState.chartOpen = !AppState.chartOpen
         Rectangle {
             anchors.left: parent.left
             anchors.right: parent.right
@@ -66,8 +67,8 @@ Rectangle {
             id: seg
             anchors.verticalCenter: parent.verticalCenter
             options: [{ value: "distance", label: "Distance" }, { value: "strength", label: "Signal strength" }]
-            value: Sim.chartMode
-            onPicked: (v) => { Sim.chartMode = v; Sim.chartOpen = true; }
+            value: AppState.chartMode
+            onPicked: (v) => { AppState.chartMode = v; AppState.chartOpen = true; }
         }
         Row {
             anchors.left: seg.right
@@ -88,14 +89,14 @@ Rectangle {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             icon: "chevron-down"
-            iconRotation: Sim.chartOpen ? 0 : 180
+            iconRotation: AppState.chartOpen ? 0 : 180
             Behavior on iconRotation { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
-            onClicked: Sim.chartOpen = !Sim.chartOpen
+            onClicked: AppState.chartOpen = !AppState.chartOpen
         }
     }
 
-    readonly property bool distance: Sim.chartMode === "distance"
-    readonly property real yMax: distance ? 300 : 3000
+    readonly property bool distance: AppState.chartMode === "distance"
+    readonly property real yMax: distance ? 30 : 30000
 
     GraphsView {
         id: graph
@@ -103,7 +104,7 @@ Rectangle {
         anchors.leftMargin: 8
         anchors.right: parent.right
         anchors.top: header.bottom
-        height: Math.max(0, Sim.chartHeight - panel.bar - 8)
+        height: Math.max(0, AppState.chartHeight - panel.bar - 8)
         marginLeft: 4
         marginRight: 16
         marginTop: 6
@@ -162,7 +163,7 @@ Rectangle {
                 Text {
                     id: lbl
                     anchors.right: parent.right
-                    text: parent.text + (Number(parent.text) === panel.yMax ? (panel.distance ? " mm" : " a.u.") : "")
+                    text: parent.text + (Number(parent.text) === panel.yMax ? (panel.distance ? " cm" : "") : "")
                     color: Theme.subtle
                     font.family: Theme.mono
                     font.pixelSize: 11
@@ -173,40 +174,30 @@ Rectangle {
         LineSeries { id: vSeries; color: Theme.chartV; width: 1.25 }
     }
 
-    // incremental updates at ~20 Hz
-    property int plotted: -1
+    // Every reading of the current scan. New ones are drawn at 20 Hz.
+    property var samples: []
+    property int plotted: 0
     function rebuild() {
         hSeries.clear();
         vSeries.clear();
-        plotted = -1;
+        plotted = 0;
         update();
     }
     function update() {
-        const s = Sim.samples;
-        if (!s) return;
-        const upto = Sim.sampleIndex;
-        if (upto < 0) {
-            if (plotted >= 0) rebuild();
-            return;
+        const points = { side: [], top: [] };
+        for (; plotted < samples.length; plotted++) {
+            const s = samples[plotted];
+            const value = distance ? s.distance : s.strength;
+            if (s.valid) points[s.sensor].push(Qt.point(s.angle, Math.min(value, yMax)));
         }
-        const hk = distance ? s.h : s.hs;
-        const vk = distance ? s.v : s.vs;
-        const hp = [], vp = [];
-        let i = plotted < 0 ? 0 : plotted + 2;
-        for (; i <= upto; i += 2) {
-            hp.push(Qt.point(s.angle[i], hk[i]));
-            vp.push(Qt.point(s.angle[i], vk[i]));
-            plotted = i;
-        }
-        if (hp.length) {
-            hSeries.append(hp);
-            vSeries.append(vp);
-        }
+        if (points.side.length) hSeries.append(points.side);
+        if (points.top.length) vSeries.append(points.top);
     }
-    onDistanceChanged: rebuild()
+    onYMaxChanged: rebuild()
     Connections {
-        target: Sim
-        function onPhaseChanged() { if (Sim.phase === "scanning" && Sim.elapsed === 0) panel.rebuild(); }
+        target: Device
+        function onScanStarted() { panel.samples = []; panel.rebuild(); }
+        function onSampled(sensor, angle, distance, strength, valid) { panel.samples.push({ sensor, angle, distance, strength, valid }); }
     }
     Timer {
         interval: 50

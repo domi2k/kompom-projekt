@@ -8,14 +8,13 @@ Item {
     property real value: 0
     property bool has: false
     property bool signed: false
-    property string tone: "default"   // default | muted | none
-    property int duration: 600
+    property string tone: "default"   // default | none
     property string textOverride: ""
 
     implicitHeight: 28
     Behavior on value {
         enabled: row.has
-        NumberAnimation { duration: row.duration; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: 600; easing.type: Easing.OutCubic }
     }
 
     Text {
@@ -29,8 +28,8 @@ Item {
     Text {
         anchors.right: unitText.left
         anchors.verticalCenter: parent.verticalCenter
-        text: row.textOverride !== "" ? row.textOverride : row.has ? Sim.fmt(row.value, 1, row.signed) : "—"
-        color: row.tone === "default" ? Theme.foreground : row.tone === "muted" ? Theme.muted : Theme.subtle
+        text: row.textOverride !== "" ? row.textOverride : row.has ? AppState.fmt(row.value, 1, row.signed) : "—"
+        color: row.tone === "default" ? Theme.foreground : Theme.subtle
         Behavior on color { ColorAnimation { duration: 300 } }
         font.family: Theme.mono
         font.pixelSize: 13

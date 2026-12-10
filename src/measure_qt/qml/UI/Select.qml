@@ -5,7 +5,6 @@ import QtQuick.Controls.Basic as B
 B.ComboBox {
     id: box
     property var options: []         // values
-    property string suffix: ""
     property var current
     signal picked(var value)
 
@@ -16,8 +15,6 @@ B.ComboBox {
     font.family: Theme.mono
     font.pixelSize: 13
 
-    function label(v) { return String(v) + (suffix ? " " + suffix : ""); }
-
     background: Rectangle {
         radius: 6
         color: box.hovered ? Theme.hover : "transparent"
@@ -27,7 +24,7 @@ B.ComboBox {
     contentItem: Text {
         leftPadding: 10
         verticalAlignment: Text.AlignVCenter
-        text: box.label(box.current)
+        text: String(box.current)
         color: Theme.foreground
         font: box.font
     }
@@ -51,7 +48,7 @@ B.ComboBox {
         contentItem: Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: box.label(item.modelData)
+                text: String(item.modelData)
                 color: Theme.foreground
                 font: box.font
             }

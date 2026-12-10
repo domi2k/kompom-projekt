@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Window
+import Measure
 import UI
 
 Window {
@@ -14,16 +15,8 @@ Window {
     title: "Measurement"
     color: Theme.background
 
-    Component.onCompleted: {
-        Theme.tokens = backend.tokens;
-        Sim.mock = backend.mock;
-        Theme.dark = backend.mock.config.settings.theme !== "light";
-    }
-
-    FrameAnimation {
-        running: true
-        onTriggered: Sim.tick(Math.min(frameTime, 0.1))
-    }
+    Component.onCompleted: Theme.tokens = backend.tokens
+    Binding { target: Theme; property: "dark"; value: Device.settings.theme === "dark" }
 
     Item {
         id: main
@@ -56,5 +49,6 @@ Window {
         anchors.bottom: parent.bottom
     }
     SettingsDialog {}
+    HistoryDialog {}
     CalibrationDialog {}
 }

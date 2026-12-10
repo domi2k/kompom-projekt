@@ -1,52 +1,94 @@
 import QtQuick
+import Measure
 import UI
 
+// One row for every option in settings.py. Save checks the values and writes settings.toml.
 ModalDialog {
     id: dlg
     title: "Settings"
-    visible: Sim.settingsOpen
-    onClosed: Sim.settingsOpen = false
-    readonly property var o: Sim.cfg.settings
-
-    component Row2: Item {
-        property string label
-        default property alias control: slot.data
-        width: parent ? parent.width : 300
-        height: 32
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: parent.label
-            color: Theme.muted
-            font.family: Theme.sans
-            font.pixelSize: 13
-        }
-        Item { id: slot; anchors.right: parent.right; width: 168; height: 32 }
+    width: 400
+    visible: AppState.settingsOpen
+    onClosed: AppState.settingsOpen = false
+    onAboutToShow: {
+        values = Object.assign({}, Device.settings);
+        ports = Device.ports();
+        error = "";
+        rows.model = Device.options();
     }
+    property var values: ({})
+    property var ports: []
+    property string error: ""
+    readonly property bool busy: Device.phase === "scanning" || Device.phase === "processing"
 
-    Row2 { label: "Port"; Select { anchors.fill: parent; options: dlg.o.ports; current: Sim.port; onPicked: (v) => Sim.port = v } }
-    Row2 { label: "Baud rate"; Select { anchors.fill: parent; options: dlg.o.bauds; current: Sim.baud; onPicked: (v) => Sim.baud = v } }
-    Row2 { label: "Rotation speed"; Select { anchors.fill: parent; options: dlg.o.rpms; suffix: "RPM"; current: Sim.rpm; onPicked: (v) => Sim.rpm = v } }
-    Row2 { label: "Sampling rate"; Select { anchors.fill: parent; options: dlg.o.rates; suffix: "Hz"; current: Sim.rate; onPicked: (v) => Sim.rate = v } }
-    Row2 {
-        label: "Min. signal strength"
-        Field {
-            anchors.fill: parent
-            text: Sim.minStrength
-            validator: IntValidator { bottom: 0; top: 65535 }
-            onTextEdited: Sim.minStrength = Number(text) || 0
+    Column {
+        width: parent.width
+        spacing: 4
+        Repeater {
+            id: rows
+            Item {
+                id: row
+                required property var modelData
+                readonly property string name: modelData.name
+                readonly property bool isPort: name === "port"
+                readonly property bool isChoice: isPort || modelData.choices.length > 0
+                property var current: dlg.values[name]
+                width: parent.width
+                height: 32
+                function set(value) {
+                    current = value;
+                    dlg.values[name] = value;
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: row.modelData.label
+                    color: Theme.muted
+                    font.family: Theme.sans
+                    font.pixelSize: 13
+                }
+                Select {
+                    visible: row.isChoice
+                    anchors.right: parent.right
+                    width: 168
+                    options: row.isPort ? dlg.ports : row.modelData.choices
+                    current: row.current === "" ? "Select" : row.current
+                    onPicked: (v) => row.set(v)
+                }
+                Field {
+                    visible: !row.isChoice
+                    anchors.right: parent.right
+                    width: 168
+                    rightPadding: unit.width + 16
+                    text: String(dlg.values[row.name])
+                    onTextEdited: row.set(text.trim() === "" ? NaN : Number(text.replace(",", ".")))
+                    Text {
+                        id: unit
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: row.modelData.unit
+                        color: Theme.subtle
+                        font: parent.font
+                    }
+                }
+            }
         }
     }
-    Row2 {
-        label: "Theme"
-        Segmented {
-            anchors.fill: parent
-            fill: true
-            outlined: true
-            itemHeight: 26
-            fontSize: 13
-            options: [{ value: "dark", label: "Dark" }, { value: "light", label: "Light" }]
-            value: Theme.dark ? "dark" : "light"
-            onPicked: (v) => Theme.dark = (v === "dark")
+    Text {
+        width: parent.width
+        visible: text !== ""
+        text: dlg.error
+        color: Theme.foreground
+        wrapMode: Text.Wrap
+        font.family: Theme.sans
+        font.pixelSize: 13
+    }
+    UiButton {
+        width: parent.width
+        text: "Save"
+        enabledState: !dlg.busy
+        onClicked: {
+            dlg.error = Device.saveSettings(dlg.values);
+            if (!dlg.error) dlg.close();
         }
     }
 }

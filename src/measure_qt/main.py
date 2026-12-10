@@ -1,36 +1,34 @@
-"""Entry point: Qt Quick application with a Qt Quick 3D scene."""
+"""Entry point: Qt Quick application with a Qt Quick 3D scene.
+
+Usage:  scanner [PORT]
+"""
 
 from __future__ import annotations
 
+import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import Property, QObject, QUrl
 from PySide6.QtGui import QFontDatabase, QGuiApplication, QSurfaceFormat
-from PySide6.QtQml import QQmlApplicationEngine
+from PySide6.QtQml import QQmlApplicationEngine, qmlRegisterSingletonInstance
 from PySide6.QtQuick3D import QQuick3D
 
 from . import geometry  # noqa: F401  (registers the QML types)
+from .device import Device
 from .icons import IconProvider
-from .scene_data import build_geometry, load_json, load_mock
+from .settings import SETTINGS, Settings
 
 HERE = Path(__file__).resolve().parent
 
 
 class Backend(QObject):
-    """Read-only data handed to QML. A real ESP32 link would live here."""
+    """Constant data handed to QML."""
 
     def __init__(self) -> None:
         super().__init__()
-        self._mock = load_mock()
-        self._geometry = build_geometry(self._mock)
-        self._tokens = load_json("tokens.json")
-
-    def _get_mock(self) -> dict:
-        return self._mock
-
-    def _get_geometry(self) -> dict:
-        return self._geometry
+        self._tokens = json.loads((HERE / "data" / "tokens.json").read_text())
 
     def _get_tokens(self) -> dict:
         return self._tokens
@@ -38,8 +36,6 @@ class Backend(QObject):
     def _get_shader_dir(self) -> str:
         return QUrl.fromLocalFile(str(HERE / "shaders") + "/").toString()
 
-    mock = Property(dict, _get_mock, constant=True)
-    geometry = Property(dict, _get_geometry, constant=True)
     tokens = Property(dict, _get_tokens, constant=True)
     shaderDir = Property(str, _get_shader_dir, constant=True)
 
@@ -51,6 +47,14 @@ def main() -> None:
     for font in sorted((HERE / "fonts").glob("*.ttf")):
         QFontDatabase.addApplicationFont(str(font))
 
+    try:
+        settings = Settings.load()
+    except ValueError as error:
+        sys.exit(f"{SETTINGS}: {error}")
+    if sys.argv[1:]:
+        settings = replace(settings, port=sys.argv[1])
+    device = Device(settings)
+    qmlRegisterSingletonInstance(Device, "Measure", 1, 0, "Device", device)  # ty: ignore[invalid-argument-type]
     engine = QQmlApplicationEngine()
     engine.addImageProvider("icon", IconProvider())
     backend = Backend()

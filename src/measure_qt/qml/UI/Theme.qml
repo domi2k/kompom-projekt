@@ -40,7 +40,6 @@ QtObject {
 
     property color platform: qc(s ? s.platform : "#2A2A2F")
     property color platformEdge: qc(s ? s.platformEdge : "#3A3A40")
-    property color object: qc(s ? s.object : "#8A8A92")
     property color model: qc(s ? s.model : "#7AA2F7")
     property color points: qc(s ? s.points : "#7AA2F7")
     property color bbox: qc(s ? s.bbox : "#8B8B94")
@@ -68,7 +67,6 @@ QtObject {
     Behavior on popover { ColorAnimation { duration: theme.duration; easing.type: Easing.OutCubic } }
     Behavior on platform { ColorAnimation { duration: theme.duration; easing.type: Easing.OutCubic } }
     Behavior on platformEdge { ColorAnimation { duration: theme.duration; easing.type: Easing.OutCubic } }
-    Behavior on object { ColorAnimation { duration: theme.duration; easing.type: Easing.OutCubic } }
     Behavior on model { ColorAnimation { duration: theme.duration; easing.type: Easing.OutCubic } }
     Behavior on points { ColorAnimation { duration: theme.duration; easing.type: Easing.OutCubic } }
     Behavior on bbox { ColorAnimation { duration: theme.duration; easing.type: Easing.OutCubic } }
@@ -83,7 +81,7 @@ QtObject {
         return Qt.rgba(Math.pow(c.r, 2.2), Math.pow(c.g, 2.2), Math.pow(c.b, 2.2), c.a);
     }
 
-    function icon(name, color, stroke, fill) {
-        return "image://icon/" + name + "/" + color.toString().substr(1) + "/" + (stroke || 1.75) + (fill ? "/fill" : "");
+    function icon(name, color) {
+        return "image://icon/" + name + "/" + color.toString().substr(1);
     }
 }

@@ -1,26 +1,17 @@
-"""Loads the demo data and prepares static line geometry for the scene.
+"""Line geometry for the 3D scene.
 
-All coordinates are Z-up millimetres (see data/generate.py).
+All coordinates are Z-up millimetres. z = 0 is the top of the platform.
 """
 
 from __future__ import annotations
 
-import json
 import math
-from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-DATA = HERE / "data"
+from .measure import Calibration
+
+PLATFORM_THICKNESS = 8.0
 
 Seg = tuple[tuple[float, float, float], tuple[float, float, float]]
-
-
-def load_json(name: str):
-    return json.loads((DATA / name).read_text())
-
-
-def load_mock() -> dict:
-    return {name: load_json(f"{name}.json") for name in ("config", "samples", "cloud", "result", "estimates")}
 
 
 def flat(segs: list[Seg]) -> list[float]:
@@ -46,14 +37,8 @@ def box_edges(sx: float, sy: float, sz: float, cz: float = 0.0) -> list[Seg]:
     return [(c[a], c[b]) for a, b in idx]
 
 
-def build_geometry(mock: dict) -> dict:
-    cfg = mock["config"]
-    plat = cfg["platform"]
-    o = cfg["object"]
-    bb = mock["result"]["boundingBox"]
-    r = plat["diameter"] / 2
-    t = plat["thickness"]
-
+def platform_geometry(radius_cm: float) -> dict:
+    r, t = 10 * radius_cm, PLATFORM_THICKNESS
     ticks: list[Seg] = []
     for d in range(0, 360, 15):
         a = math.radians(d)
@@ -64,10 +49,28 @@ def build_geometry(mock: dict) -> dict:
                 ((r - 2 - ln) * math.cos(a), (r - 2 - ln) * math.sin(a), 0.15),
             )
         )
-    marks = circle(r, 0.15, 128) + circle(r, -t, 128) + ticks
+    # Ruler: a ring every 2 cm, a tick every 1 cm on both axes.
+    ruler = [((-r, 0, 0.15), (r, 0, 0.15)), ((0, -r, 0.15), (0, r, 0.15))]
+    for d in range(10, math.ceil(r), 10):
+        if d % 20 == 0:
+            ruler += circle(d, 0.15)
+        for s in (d, -d):
+            ruler += [((s, -2, 0.15), (s, 2, 0.15)), ((-2, s, 0.15), (2, s, 0.15))]
     center = [((-7, 0, 0.2), (7, 0, 0.2)), ((0, -7, 0.2), (0, 7, 0.2))] + circle(3, 0.2, 32)
+    return {
+        "radius": r,
+        "thickness": t,
+        "marks": flat(circle(r, 0.15, 128) + circle(r, -t, 128) + ticks),
+        "center": flat(center),
+        "ruler": flat(ruler),
+    }
 
-    length, width, height = o["length"], o["width"], o["height"]
+
+def box_geometry(result: dict[str, float] | None, c: Calibration | None) -> dict:
+    """Edges and dimension lines of the measured box, around its own centre."""
+    if result is None or c is None:
+        return {"beamHeight": 0, "edges": [], "dims": [], "centerMark": [], "labelAnchors": []}
+    length, width, height = (10 * result[key] for key in ("length", "width", "height"))
     hx, hy, off = length / 2, width / 2, 18.0
     d = off * 0.7
     dims: list[Seg] = [
@@ -89,10 +92,8 @@ def build_geometry(mock: dict) -> dict:
     ]
     center_mark = [((-6, 0, 0.3), (6, 0, 0.3)), ((0, -6, 0.3), (0, 6, 0.3))] + circle(3.5, 0.3, 32)
     return {
-        "platformMarks": flat(marks),
-        "platformCenter": flat(center),
-        "objectEdges": flat(box_edges(length, width, height, height / 2)),
-        "bbox": flat(box_edges(*bb["size"], bb["size"][2] / 2)),
+        "beamHeight": 10 * c.side_height_cm,
+        "edges": flat(box_edges(length, width, height, height / 2)),
         "dims": flat(dims),
         "centerMark": flat(center_mark),
         # label anchors in object-local coordinates

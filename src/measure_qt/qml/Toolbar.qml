@@ -20,17 +20,18 @@ Rectangle {
         id: row
         anchors.centerIn: parent
         spacing: 2
-        IconButton { icon: "rotate-3d"; tip: "3D view"; active: Sim.view === "3d"; onClicked: Sim.setView("3d") }
-        IconButton { icon: "square-dashed"; tip: "Top view"; active: Sim.view === "top"; onClicked: Sim.setView("top") }
-        IconButton { icon: "rectangle-horizontal"; tip: "Side view"; active: Sim.view === "side"; onClicked: Sim.setView("side") }
+        IconButton { icon: "rotate-3d"; tip: "3D view"; active: AppState.view === "3d"; onClicked: AppState.setView("3d") }
+        IconButton { icon: "square-dashed"; tip: "Top view"; active: AppState.view === "top"; onClicked: AppState.setView("top") }
+        IconButton { icon: "rectangle-horizontal"; tip: "Side view"; active: AppState.view === "side"; onClicked: AppState.setView("side") }
         Item { width: 2; height: 1 }
         Divider {}
         Item { width: 2; height: 1 }
-        IconButton { icon: "grip"; tip: "Point cloud"; active: Sim.showPoints; onClicked: Sim.showPoints = !Sim.showPoints }
-        IconButton { icon: "box"; tip: "Solid model"; active: Sim.showSolid; onClicked: Sim.showSolid = !Sim.showSolid }
+        IconButton { icon: "grip"; tip: "Point cloud"; active: AppState.showPoints; onClicked: AppState.showPoints = !AppState.showPoints }
+        IconButton { icon: "box"; tip: "Solid model"; active: AppState.showSolid; onClicked: AppState.showSolid = !AppState.showSolid }
+        IconButton { icon: "ruler"; tip: "Ruler"; active: AppState.showRuler; onClicked: AppState.showRuler = !AppState.showRuler }
         Item { width: 2; height: 1 }
         Divider {}
         Item { width: 2; height: 1 }
-        IconButton { icon: "rotate-ccw"; tip: "Reset camera"; onClicked: Sim.resetCamera() }
+        IconButton { icon: "rotate-ccw"; tip: "Reset camera"; onClicked: AppState.setView("3d") }
     }
 }
